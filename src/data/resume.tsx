@@ -19,21 +19,23 @@ export const DATA = {
   location: "Hyderabad, India",
   locationLink: "https://www.google.com/maps/place/hyderabad",
   description:
-    "AI / ML Engineer | Quantitative Research | Fintech | Anurag University — 2027",
+    "Research Consultant at WorldQuant | Quantitative Research | AI & ML | Anurag University — 2027",
   summary:
-    "3x Hackathon Winner. AI/ML Engineer. Trader. I build quantitative research pipelines, LLM-powered backend systems, full-stack platforms, and blockchain architectures. Engineering depth meets market intuition — with a sharp focus on fintech and quantitative research.",
+    "Research Consultant and final-year B.Tech student (AI & ML) with hands-on experience in factor modeling, statistical analysis, backtesting frameworks, and market microstructure across equity, FX, and crypto markets. Strong foundation in Python, time-series analysis, and building automated research pipelines for data acquisition, feature engineering, and report generation. Keen interest in macroeconomic analysis, central bank policy, and fixed-income derivatives, with a track record of translating quantitative research into systematic, data-driven market views.",
   avatarUrl: "/me.jpg",
   skills: [
     { name: "Python", icon: Python },
-    { name: "NLP/FinBERT", icon: Python },
-    { name: "LLMs/RAG", icon: Python },
-    { name: "FastAPI/Flask", icon: Python },
-    { name: "Node.js", icon: Nodejs },
-    { name: "SQL/MongoDB", icon: Postgresql },
-    { name: "Docker", icon: Docker },
-    { name: "Blockchain", icon: Docker },
-    { name: "Quant Analysis", icon: Python },
+    { name: "Factor Modeling", icon: Python },
+    { name: "Statistical Modeling", icon: Python },
+    { name: "Time-Series Analysis", icon: Python },
+    { name: "Backtesting", icon: Python },
+    { name: "Market Microstructure", icon: Python },
+    { name: "Portfolio Construction", icon: Python },
     { name: "Machine Learning", icon: Python },
+    { name: "R / MATLAB", icon: Python },
+    { name: "Flask / FastAPI", icon: Python },
+    { name: "SQL/PostgreSQL", icon: Postgresql },
+    { name: "Technical Analysis", icon: Python },
   ],
   navbar: [
     { href: "/", icon: HomeIcon, label: "Home" },
@@ -82,6 +84,18 @@ export const DATA = {
 
   work: [
     {
+      company: "WorldQuant",
+      href: "https://www.worldquant.com",
+      badges: [],
+      location: "Remote",
+      title: "Research Consultant",
+      logoUrl: "/worldquant.png",
+      start: "Aug 2026",
+      end: "Present",
+      description:
+        "Ranked in the Top 10% in the WorldQuant Challenge. Built market-neutral strategies using time-series analysis, cross-sectional ranking, and factor modeling. Optimized alphas using Sharpe Ratio, Fitness, Turnover, and Sub-universe Sharpe metrics. Researched factor engineering, alpha validation, and portfolio construction using WorldQuant BRAIN platform.",
+    },
+    {
       company: "Vajra's Wealth",
       href: "https://vajraswealth.com",
       badges: [],
@@ -98,20 +112,22 @@ export const DATA = {
     {
       school: "Anurag University",
       href: "https://anurag.edu.in",
-      degree: "B.Tech — Artificial Intelligence & Machine Learning",
+      degree: "B.Tech in Artificial Intelligence & Machine Learning",
       logoUrl: "/anurag.webp",
       start: "2023",
       end: "2027",
+      cgpa: "7.86",
+      coursework: "Data Structures & Algorithms, Machine Learning, Deep Learning, Statistics, Probability",
     },
   ],
   projects: [
     {
       title: "FX Options Market-Making Research Simulator",
       href: "https://github.com/NeerajKumarRay1/FX-Options-Market-Making-Research",
-      dates: "Jan 2026 - Present",
+      dates: "Jun 2026 - Present",
       active: true,
       description:
-        "Built an FX options market-making simulator using Garman-Kohlhagen pricing, full Greeks, and a limit order book with queue-aware fills. Trained an ML adverse-selection classifier on post-fill markout data, achieving 0.803 ROC-AUC, 76.8% precision, and 76.3% recall. Built inventory-aware and stop-quoting logic that cut mean backtested PnL loss by 88% and reduced tail risk (CVaR20) by 91%. Stress-tested on real USD/MXN and USD/CAD data across 4 market regimes.",
+        "Built an FX options market-making simulator using Garman-Kohlhagen pricing, full Greeks, and a limit order book with queue-aware fills. Trained an ML adverse-selection classifier on post-fill markout data, achieving 0.803 ROC-AUC, 76.8% precision, and 76.3% recall. Built inventory-aware and stop-quoting logic that cut mean backtested PnL loss by 88% and reduced tail risk (CVaR20) by 91%. Stress-tested on real USD/MXN and USD/CAD data across 4 macro-driven market regimes. Built a dashboard visualizing the GK pricing surface, volatility smile, classifier internals, and backtest results across 3 strategies.",
       technologies: [
         "Python",
         "Machine Learning",
@@ -132,19 +148,49 @@ export const DATA = {
       video: "",
     },
     {
-      title: "Trading News Sentiment Scanner",
-      href: "https://github.com/NeerajKumarRay1/News-Sentiment-Analyzer",
-      dates: "Dec 2025",
+      title: "Reinforcement Learning FX Trading Agent (PPO) – EUR/USD",
+      href: "https://github.com/NeerajKumarRay1/RL-FX-Trading-Agent",
+      dates: "May 2026 - Aug 2026",
       active: true,
       description:
-        "NLP + Data Pipeline for real-time market sentiment analysis using FinBERT and VADER. Built with Flask REST APIs to deliver actionable sentiment insights for trading decisions.",
+        "Built an automated PPO FX trading agent for EUR/USD using Stable Baselines3 and a custom Gymnasium environment. Modeled realistic trading friction (spread, commission, slippage) with intrabar SL/TP checks across a 130-action space. Engineered relative technical indicators (RSI, ATR, MA slopes/spreads) instead of raw prices to reduce overfitting. Used a time-based 80/20 train/test split with automatic out-of-sample checkpoint selection. Built an evaluation pipeline with trade history export, equity-curve plots, and TensorBoard monitoring.",
       technologies: [
         "Python",
+        "Stable Baselines3",
+        "PPO",
+        "Gymnasium",
+        "Reinforcement Learning",
+        "Pandas",
+        "pandas-ta",
+        "PyTorch",
+        "TensorBoard",
+      ],
+      links: [
+        {
+          type: "Source",
+          href: "https://github.com/NeerajKumarRay1/RL-FX-Trading-Agent",
+          icon: <Icons.github className="size-3" />,
+        },
+      ],
+      image: "",
+      video: "",
+    },
+    {
+      title: "Trading News Sentiment Analysis System",
+      href: "https://github.com/NeerajKumarRay1/News-Sentiment-Analyzer",
+      dates: "Dec 2025 - Mar 2026",
+      active: true,
+      description:
+        "Built an AI-powered financial sentiment platform analyzing 500+ real-time news articles related to cryptocurrency using FinBERT and VADER. Developed a hybrid NLP pipeline to generate bullish, bearish, and neutral sentiment scores from macro and market news flow. Built a Flask REST API with concurrent processing for low-latency inference, and a React dashboard with 4+ interactive visualizations for market insights.",
+      technologies: [
+        "Python",
+        "Flask",
+        "React",
         "FinBERT",
         "VADER",
-        "Flask",
+        "Hugging Face Transformers",
+        "PyTorch",
         "REST APIs",
-        "NLP",
       ],
       links: [
         {
@@ -181,41 +227,28 @@ export const DATA = {
       image: "",
       video: "",
     },
-    {
-      title: "AnonID — Self-Sovereign Digital Identity",
-      href: "https://github.com/NeerajKumarRay1/AnonID",
-      dates: "2025",
-      active: true,
-      description:
-        "Blockchain-based privacy system using zk-SNARKs for self-sovereign identity. Built on Polygon with smart contracts in Solidity to enable private, verifiable credential management.",
-      technologies: [
-        "zk-SNARKs",
-        "Polygon",
-        "Smart Contracts",
-        "Solidity",
-        "Blockchain",
-      ],
-      links: [
-        {
-          type: "Source",
-          href: "https://github.com/NeerajKumarRay1/AnonID",
-          icon: <Icons.github className="size-3" />,
-        },
-      ],
-      image: "",
-      video: "",
-    },
   ],
   hackathons: [
     {
-      title: "HackAttack 2024",
-      dates: "2024",
-      location: "India",
+      title: "WorldQuant International Quant Championship (IQC) 2026",
+      dates: "2026",
+      location: "Global (Remote)",
       description:
-        "National Hackathon - Built innovative solutions combining AI/ML and fintech technologies.",
+        "Advanced to Stage 2 of the WorldQuant International Quant Championship, competing against top quant researchers globally in alpha discovery and factor modeling.",
       image:
         "https://pub-83c5db439b40468498f97946200806f7.r2.dev/hackline/hack-western.png",
-      win: "1st Place Winner",
+      win: "Stage 2 Qualified",
+      links: [],
+    },
+    {
+      title: "QuantStorm 2026",
+      dates: "2026",
+      location: "India",
+      description:
+        "National quantitative finance competition organized by QATC, IIT Delhi, and Quant Club IIT Bombay. Competed in algorithmic trading, factor modeling, and quantitative strategy development.",
+      image:
+        "https://pub-83c5db439b40468498f97946200806f7.r2.dev/hackline/hack-the-north.png",
+      win: "Rank 154",
       links: [],
     },
     {
@@ -237,7 +270,7 @@ export const DATA = {
         "Rainmatter by Zerodha - Developed AI Voice Assistant for Insurance with LLM-powered conversational capabilities.",
       image:
         "https://pub-83c5db439b40468498f97946200806f7.r2.dev/hackline/firstnet.png",
-      win: "Top 5 Finalist",
+      win: "Top 3 Finalist",
       links: [
         {
           title: "Github",
@@ -245,6 +278,40 @@ export const DATA = {
           href: "https://github.com/NeerajKumarRay1/InsureBot-Quest-2025",
         },
       ],
+    },
+    {
+      title: "HackAttack 2024",
+      dates: "2024",
+      location: "India",
+      description:
+        "National Hackathon - Built innovative solutions combining AI/ML and fintech technologies.",
+      image:
+        "https://pub-83c5db439b40468498f97946200806f7.r2.dev/hackline/hack-western.png",
+      win: "1st Place Winner",
+      links: [],
+    },
+  ],
+  certifications: [
+    {
+      title: "J.P. Morgan – Quantitative Research Job Simulation",
+      issuer: "Forage",
+      date: "2026",
+      description: "Completed quantitative research simulation covering factor modeling, portfolio optimization, and risk management.",
+      credentialUrl: "",
+    },
+    {
+      title: "Oracle Cloud Infrastructure 2025 Certified AI Foundations Associate",
+      issuer: "Oracle",
+      date: "2025",
+      description: "Certified in AI foundations and cloud infrastructure deployment.",
+      credentialUrl: "",
+    },
+    {
+      title: "AI/ML Virtual Internship",
+      issuer: "Google for Developers (EduSkills)",
+      date: "2024",
+      description: "Completed virtual internship focusing on AI/ML development and deployment.",
+      credentialUrl: "",
     },
   ],
 } as const;

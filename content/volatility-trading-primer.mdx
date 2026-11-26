@@ -1,0 +1,451 @@
+---
+title: "Volatility Trading: The Asset Class Nobody Sees"
+publishedAt: "2026-11-01"
+summary: "Understanding volatility as a tradeable asset, from variance swaps to vol arbitrage strategies and the VIX."
+---
+
+Most people think they're trading stocks. Professional options traders know they're trading volatility.
+
+Volatility is an asset class. Here's how it works.
+
+## Two Types of Volatility
+
+### 1. Historical Volatility (HV)
+What actually happened. Measured from past price moves.
+
+```python
+import numpy as np
+import pandas as pd
+
+def historical_volatility(prices, window=20, annualize=True):
+    """
+    Calculate historical volatility from price series
+    """
+    # Calculate log returns
+    returns = np.log(prices / prices.shift(1))
+    
+    # Rolling standard deviation
+    vol = returns.rolling(window).std()
+    
+    # Annualize (252 trading days)
+    if annualize:
+        vol = vol * np.sqrt(252)
+    
+    return vol
+
+# Example
+df['HV_20'] = historical_volatility(df['close'], window=20)
+df['HV_60'] = historical_volatility(df['close'], window=60)
+```
+
+### 2. Implied Volatility (IV)
+What the market expects. Extracted from option prices.
+
+```python
+from scipy.optimize import minimize_scalar
+
+def implied_volatility(option_price, S, K, T, r, option_type='call'):
+    """
+    Calculate implied vol using Black-Scholes and bisection
+    
+    S: spot price
+    K: strike price
+    T: time to expiry (years)
+    r: risk-free rate
+    option_type: 'call' or 'put'
+    """
+    def objective(vol):
+        bs_price = black_scholes(S, K, T, r, vol, option_type)
+        return abs(bs_price - option_price)
+    
+    result = minimize_scalar(objective, bounds=(0.01, 5.0), method='bounded')
+    
+    return result.x
+
+# Market observation
+market_price = 8.50
+iv = implied_volatility(market_price, S=100, K=100, T=0.25, r=0.05)
+print(f"Implied Vol: {iv:.2%}")  # e.g., 25.3%
+```
+
+## The Core Insight
+
+**Implied Vol ≠ Realized Vol**
+
+This gap creates trading opportunities:
+
+- **IV > RV**: Options overpriced → Sell premium
+- **IV < RV**: Options underpriced → Buy premium
+
+## Vol Trading Strategies
+
+### 1. Straddle / Strangle (Long Vol)
+
+Buy ATM call + put (straddle) or OTM call + put (strangle).
+
+**Profit when**: Big move in either direction
+
+```python
+class Straddle:
+    def __init__(self, S, K, premium_per_leg):
+        self.S = S           # Spot at entry
+        self.K = K           # Strike
+        self.cost = 2 * premium_per_leg
+    
+    def pnl(self, S_final):
+        """P&L at expiration"""
+        call_value = max(S_final - self.K, 0)
+        put_value = max(self.K - S_final, 0)
+        
+        return call_value + put_value - self.cost
+    
+    def breakevens(self):
+        """Breakeven prices"""
+        return {
+            'lower': self.K - self.cost,
+            'upper': self.K + self.cost
+        }
+
+# Example
+straddle = Straddle(S=100, K=100, premium_per_leg=5)
+print(straddle.breakevens())  # {'lower': 90, 'upper': 110}
+```
+
+**When to use**: 
+- Expecting volatility spike (earnings, Fed decision)
+- IV is cheap relative to expected move
+
+### 2. Iron Condor (Short Vol)
+
+Sell OTM call spread + put spread.
+
+**Profit when**: Price stays in range
+
+```python
+class IronCondor:
+    def __init__(self, put_spread, call_spread):
+        """
+        put_spread: {'short_strike': 95, 'long_strike': 90, 'credit': 1.5}
+        call_spread: {'short_strike': 105, 'long_strike': 110, 'credit': 1.5}
+        """
+        self.put_spread = put_spread
+        self.call_spread = call_spread
+        self.credit = put_spread['credit'] + call_spread['credit']
+    
+    def pnl(self, S_final):
+        """P&L at expiration"""
+        # Put spread P&L
+        put_loss = max(self.put_spread['short_strike'] - S_final, 0)
+        put_loss -= max(self.put_spread['long_strike'] - S_final, 0)
+        
+        # Call spread P&L
+        call_loss = max(S_final - self.call_spread['short_strike'], 0)
+        call_loss -= max(S_final - self.call_spread['long_strike'], 0)
+        
+        return self.credit - put_loss - call_loss
+    
+    def max_profit(self):
+        return self.credit
+    
+    def max_loss(self):
+        spread_width = self.call_spread['long_strike'] - self.call_spread['short_strike']
+        return spread_width - self.credit
+```
+
+**When to use**:
+- Expecting low volatility (range-bound)
+- IV is expensive
+
+### 3. Calendar Spread (Vol Term Structure)
+
+Sell near-term option, buy longer-term option (same strike).
+
+**Profit when**: 
+- Volatility increases in future relative to near-term
+- Price stays near strike
+
+```python
+class CalendarSpread:
+    def __init__(self, short_T, long_T, K, vol_short, vol_long, S):
+        self.short_T = short_T
+        self.long_T = long_T
+        self.K = K
+        
+        # Initial cost
+        short_premium = black_scholes(S, K, short_T, 0.05, vol_short, 'call')
+        long_premium = black_scholes(S, K, long_T, 0.05, vol_long, 'call')
+        self.cost = long_premium - short_premium
+    
+    def pnl_at_short_expiry(self, S_final, vol_long_new):
+        """P&L when short option expires"""
+        # Short expires
+        short_payout = max(S_final - self.K, 0)
+        
+        # Long option remaining value
+        remaining_T = self.long_T - self.short_T
+        long_value = black_scholes(S_final, self.K, remaining_T, 
+                                   0.05, vol_long_new, 'call')
+        
+        return -self.cost + short_payout + long_value
+```
+
+**When to use**:
+- Term structure is inverted (near-term IV > long-term IV)
+- Expecting vol expansion after near-term event
+
+## The VIX: Fear Gauge
+
+**VIX** = Implied volatility of SPX options, weighted across strikes.
+
+```python
+def calculate_vix_simplified(options_chain, S, T, r):
+    """
+    Simplified VIX calculation
+    Real VIX uses variance calculation across strikes
+    """
+    # Get ATM straddle price
+    atm_strike = closest_strike(S, options_chain['strikes'])
+    call_price = options_chain['calls'][atm_strike]
+    put_price = options_chain['puts'][atm_strike]
+    straddle_price = call_price + put_price
+    
+    # Approximate IV from straddle
+    implied_move = straddle_price / S
+    
+    # Annualize
+    vix_estimate = (implied_move / np.sqrt(T)) * np.sqrt(252) * 100
+    
+    return vix_estimate
+
+# VIX levels interpretation
+vix_levels = {
+    'Very Low': (0, 12),      # Complacency
+    'Low': (12, 20),          # Normal market
+    'Elevated': (20, 30),     # Concern
+    'High': (30, 40),         # Fear
+    'Extreme': (40, 100),     # Panic
+}
+```
+
+### VIX Futures and ETFs
+
+You can trade VIX through:
+- **VIX futures**: Direct vol exposure
+- **VXX, UVXY**: Short-term VIX futures (long vol)
+- **SVXY**: Inverse VIX (short vol)
+
+**Warning**: These products decay due to contango/backwardation.
+
+## Volatility Surface
+
+IV varies by strike and expiry → creates 3D surface.
+
+```python
+def plot_vol_surface(options_data):
+    """
+    Visualize the volatility smile/skew
+    """
+    strikes = options_data['strikes']
+    expiries = options_data['expiries']
+    ivs = options_data['implied_vols']  # 2D array
+    
+    # Moneyness
+    moneyness = strikes / options_data['spot']
+    
+    import matplotlib.pyplot as plt
+    from mpl_toolkits.mplot3d import Axes3D
+    
+    fig = plt.figure(figsize=(12, 8))
+    ax = fig.add_subplot(111, projection='3d')
+    
+    X, Y = np.meshgrid(moneyness, expiries)
+    ax.plot_surface(X, Y, ivs, cmap='viridis')
+    
+    ax.set_xlabel('Moneyness (K/S)')
+    ax.set_ylabel('Time to Expiry (years)')
+    ax.set_zlabel('Implied Volatility')
+    ax.set_title('Volatility Surface')
+    
+    plt.show()
+```
+
+### Vol Skew
+
+OTM puts have higher IV than calls (in equity markets).
+
+```
+Strike    Moneyness    IV
+90        0.90         28%  (OTM put - expensive)
+95        0.95         22%
+100       1.00         18%  (ATM)
+105       1.05         17%
+110       1.10         16%  (OTM call - cheaper)
+```
+
+**Why?**: Market fears downside more (crash risk).
+
+## Variance Swaps
+
+Pure volatility exposure, no delta risk.
+
+**Payoff at maturity**:
+```
+Payoff = Notional × (Realized_Var - Strike_Var)
+```
+
+```python
+def variance_swap_pnl(notional, strike_var, realized_prices):
+    """
+    Calculate variance swap P&L
+    
+    notional: vega notional ($ per vol point)
+    strike_var: agreed variance (vol^2)
+    realized_prices: array of prices
+    """
+    # Calculate realized variance
+    returns = np.log(realized_prices / realized_prices.shift(1))
+    realized_var = (returns.var() * 252)  # Annualize
+    
+    # P&L
+    var_diff = realized_var - strike_var
+    pnl = notional * var_diff
+    
+    return {
+        'realized_var': realized_var,
+        'realized_vol': np.sqrt(realized_var),
+        'strike_var': strike_var,
+        'strike_vol': np.sqrt(strike_var),
+        'pnl': pnl
+    }
+
+# Example
+result = variance_swap_pnl(
+    notional=100000,  # $100k per variance point
+    strike_var=0.20**2,  # 20% vol
+    realized_prices=price_series
+)
+print(f"P&L: ${result['pnl']:,.0f}")
+```
+
+## Volatility Arbitrage
+
+### Stat Arb Strategy
+
+1. **Identify mispricing**: IV vs HV
+2. **Delta hedge**: Eliminate directional risk
+3. **Rehedge dynamically**: Profit from gamma
+4. **Close when converged**: IV returns to fair value
+
+```python
+class VolArb:
+    def __init__(self, S, K, T, r, IV, HV_forecast):
+        self.S = S
+        self.K = K
+        self.T = T
+        self.r = r
+        self.IV = IV
+        self.HV_forecast = HV_forecast
+        
+        # Determine position
+        if IV > HV_forecast * 1.2:
+            self.position = 'short_vol'  # Sell overpriced options
+        elif IV < HV_forecast * 0.8:
+            self.position = 'long_vol'   # Buy underpriced options
+        else:
+            self.position = None
+    
+    def execute_trade(self):
+        if self.position == 'short_vol':
+            # Sell straddle, delta hedge
+            return self.sell_straddle_hedged()
+        elif self.position == 'long_vol':
+            # Buy straddle, delta hedge
+            return self.buy_straddle_hedged()
+    
+    def delta_hedge(self, option_delta, shares_held):
+        """Adjust stock position to neutralize delta"""
+        target_shares = -option_delta * 100  # 1 contract = 100 shares
+        shares_to_trade = target_shares - shares_held
+        return shares_to_trade
+```
+
+## Risk Management
+
+### Vol Trading Risks
+
+1. **Gamma risk**: Large moves hurt short vol positions
+2. **Vega risk**: Vol expansion hurts short positions
+3. **Gap risk**: Markets gap overnight/weekend
+4. **Correlation risk**: Vol spreads widen unexpectedly
+
+### Position Sizing
+
+```python
+def calculate_vol_position_size(account_size, max_risk_pct=2):
+    """
+    Size volatility trades based on risk tolerance
+    """
+    max_loss = account_size * (max_risk_pct / 100)
+    
+    # For short vol (iron condor)
+    # Risk = width of spread - credit received
+    spread_width = 5
+    credit = 2
+    risk_per_contract = (spread_width - credit) * 100  # $300
+    
+    contracts = int(max_loss / risk_per_contract)
+    
+    return {
+        'max_contracts': contracts,
+        'capital_at_risk': contracts * risk_per_contract,
+        'margin_required': contracts * spread_width * 100
+    }
+```
+
+## Practical Tips
+
+1. **Track vol regime**: 
+   - VIX < 15: Low vol environment (sell premium)
+   - VIX > 25: High vol environment (caution on shorts)
+
+2. **Use vol ratios**:
+   ```python
+   iv_rank = (IV - IV_min) / (IV_max - IV_min)  # 0 to 100
+   ```
+   - IV Rank > 50: Consider selling
+   - IV Rank < 30: Consider buying
+
+3. **Monitor term structure**:
+   - Contango (normal): Front month < back month
+   - Backwardation (fear): Front month > back month
+
+4. **Respect event risk**:
+   - Earnings, FOMC, elections
+   - Vol can spike regardless of your analysis
+
+## Common Mistakes
+
+1. **Selling vol during low VIX**: Can't fall much lower, asymmetric risk
+
+2. **Ignoring tail risk**: 3 sigma events happen more than expected
+
+3. **Poor delta hedging**: Letting directional bias creep in
+
+4. **Overleveraging**: Vol can stay "wrong" longer than you can stay solvent
+
+## Conclusion
+
+Volatility is a unique asset class:
+- **Mean-reverting**: High vol → low vol, low vol → high vol
+- **Skewed distribution**: Large moves cluster
+- **Tradeable**: Through options, futures, swaps
+
+Success requires:
+- Understanding IV vs RV dynamics
+- Proper delta hedging
+- Risk management (especially for short vol)
+- Patience (let the edge play out)
+
+Remember: **You're not predicting direction, you're predicting variance.**
+
+The best vol traders think in probabilities and distributions, not in "market goes up" or "market goes down."

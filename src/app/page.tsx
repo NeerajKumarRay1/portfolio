@@ -100,6 +100,16 @@ export default function Page() {
                       <div className="font-sans text-sm text-muted-foreground">
                         {education.degree}
                       </div>
+                      {education.cgpa && (
+                        <div className="font-sans text-xs text-muted-foreground mt-0.5">
+                          CGPA: {education.cgpa}
+                        </div>
+                      )}
+                      {education.coursework && (
+                        <div className="font-sans text-xs text-muted-foreground mt-1">
+                          {education.coursework}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground text-right flex-none">
@@ -134,6 +144,41 @@ export default function Page() {
         <BlurFade delay={BLUR_FADE_DELAY * 11}>
           <ProjectsSection />
         </BlurFade>
+      </section>
+      <section id="certifications">
+        <div className="flex min-h-0 flex-col gap-y-6">
+          <BlurFade delay={BLUR_FADE_DELAY * 12}>
+            <h2 className="text-xl font-bold">Certifications</h2>
+          </BlurFade>
+          <div className="flex flex-col gap-4">
+            {DATA.certifications.map((cert, index) => (
+              <BlurFade
+                key={cert.title}
+                delay={BLUR_FADE_DELAY * 12 + index * 0.05}
+              >
+                <div className="rounded-lg border bg-card p-4">
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-start justify-between gap-x-2">
+                      <div className="flex-1">
+                        <h3 className="font-semibold leading-none">
+                          {cert.title}
+                        </h3>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          {cert.issuer} • {cert.date}
+                        </p>
+                      </div>
+                    </div>
+                    {cert.description && (
+                      <p className="text-sm text-muted-foreground">
+                        {cert.description}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </BlurFade>
+            ))}
+          </div>
+        </div>
       </section>
       <section id="hackathons">
         <BlurFade delay={BLUR_FADE_DELAY * 13}>

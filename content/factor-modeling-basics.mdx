@@ -1,0 +1,86 @@
+---
+title: "Factor Modeling Basics: Building Your First Alpha"
+publishedAt: "2026-10-15"
+summary: "A practical guide to understanding factor modeling in quantitative finance, from theory to implementation with Python examples."
+---
+
+Factor modeling is the cornerstone of modern quantitative finance. Whether you're building market-neutral strategies or trying to explain portfolio returns, understanding factors is essential.
+
+## What Are Factors?
+
+Factors are observable characteristics or metrics that help explain asset returns. They can be broadly categorized into:
+
+- **Fundamental factors**: P/E ratio, revenue growth, ROE
+- **Technical factors**: momentum, volatility, volume trends
+- **Statistical factors**: principal components, risk factors
+
+## The Factor Model Framework
+
+A simple factor model expresses returns as:
+
+```
+r_i = α_i + β_i1 * f_1 + β_i2 * f_2 + ... + β_in * f_n + ε_i
+```
+
+Where:
+- `r_i` is the return of asset i
+- `α_i` is the alpha (excess return)
+- `β_ij` is the exposure of asset i to factor j
+- `f_j` is the return of factor j
+- `ε_i` is the idiosyncratic error term
+
+## Building a Simple Momentum Factor
+
+Let's implement a basic momentum factor in Python:
+
+```python
+import pandas as pd
+import numpy as np
+
+def calculate_momentum(prices, lookback=20):
+    """
+    Calculate momentum factor as percentage return over lookback period
+    """
+    returns = prices.pct_change(lookback)
+    
+    # Normalize to z-scores for cross-sectional comparison
+    momentum_factor = (returns - returns.mean()) / returns.std()
+    
+    return momentum_factor
+
+def rank_stocks(factor_values):
+    """
+    Rank stocks based on factor values
+    Returns percentile ranks
+    """
+    return factor_values.rank(pct=True)
+```
+
+## Factor Validation
+
+Key metrics for evaluating factors:
+
+1. **Sharpe Ratio**: Risk-adjusted return metric
+2. **Information Ratio**: Alpha generation relative to tracking error
+3. **Turnover**: Transaction cost implications
+4. **Factor Correlation**: Independence from other factors
+
+## Cross-Sectional vs Time-Series
+
+- **Cross-sectional**: Compare stocks at the same point in time
+- **Time-series**: Analyze individual stock behavior over time
+
+For alpha research, cross-sectional ranking often works better for market-neutral strategies.
+
+## Practical Tips
+
+1. **Avoid look-ahead bias**: Only use data available at prediction time
+2. **Handle survivorship bias**: Include delisted stocks in backtest
+3. **Control for industry effects**: Neutralize sector exposure
+4. **Test across regimes**: Validate in bull and bear markets
+
+## Conclusion
+
+Factor modeling transforms intuition into systematic, testable investment strategies. Start simple, validate rigorously, and iterate based on out-of-sample performance.
+
+The key is finding factors with economic intuition, statistical significance, and robustness across different market conditions.

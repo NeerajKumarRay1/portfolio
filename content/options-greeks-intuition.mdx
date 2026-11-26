@@ -1,0 +1,288 @@
+---
+title: "Options Greeks: Building Intuition Beyond the Math"
+publishedAt: "2026-08-10"
+summary: "Understanding Delta, Gamma, Theta, Vega, and Rho through practical examples and market-making insights."
+---
+
+Greeks are the derivatives (literally) that describe how option prices change. But memorizing formulas doesn't build intuition. Let's understand them through practical scenarios.
+
+## Delta (Δ): The Hedge Ratio
+
+**Definition**: Change in option price for $1 move in underlying.
+
+**Ranges**:
+- Calls: 0 to 1
+- Puts: -1 to 0
+
+### Intuition
+
+Think of Delta as the "stock equivalent position."
+
+- **Delta = 0.50**: Acting like 50 shares of stock
+- **Delta = 0.90**: Almost like owning 100 shares
+- **Delta = 0.10**: Barely moving with the stock
+
+**Deep ITM options** → Delta ≈ 1 (acts like stock)  
+**ATM options** → Delta ≈ 0.50 (50/50 probability)  
+**OTM options** → Delta → 0 (unlikely to pay off)
+
+```python
+def approximate_delta(S, K, T, vol):
+    """
+    Quick delta approximation for ATM options
+    S: spot price
+    K: strike
+    T: time to expiry (years)
+    vol: implied volatility
+    """
+    # ATM call delta approximately 0.5
+    if abs(S - K) < 0.01 * S:
+        return 0.5
+    
+    # Simple moneyness adjustment
+    moneyness = (S - K) / (vol * S * np.sqrt(T))
+    return norm.cdf(moneyness)
+```
+
+### Market-Making Perspective
+
+A market maker's delta position determines their directional risk:
+
+- **Positive delta**: Make money if stock goes up
+- **Negative delta**: Make money if stock goes down
+- **Delta neutral**: Don't care about direction
+
+## Gamma (Γ): The Acceleration
+
+**Definition**: Change in Delta for $1 move in underlying.
+
+### Why It Matters
+
+Gamma tells you how fast your Delta hedge needs to be adjusted.
+
+**High Gamma**:
+- Lots of rebalancing needed
+- Expensive to hedge (transaction costs)
+- ATM options near expiry
+
+**Low Gamma**:
+- Stable hedge ratios
+- ITM or OTM options
+- Long-dated options
+
+### The Gamma Trap
+
+```
+Market maker sells ATM options (short gamma)
+Stock moves 2% up → Delta goes from -0.50 to -0.70
+Must buy 0.20 delta worth of stock to stay neutral
+Stock moves 2% down → Delta goes from -0.50 to -0.30
+Must sell 0.20 delta worth of stock
+
+Result: Forced to buy high, sell low (painful!)
+```
+
+This is why vol sellers get crushed in crashes.
+
+### Gamma Scalping
+
+Long gamma traders profit from realized volatility:
+
+1. Buy straddle (long gamma)
+2. Stock moves up → Delta increases → Sell stock to rebalance
+3. Stock moves down → Delta decreases → Buy stock to rebalance
+4. Profit = Realized vol - Implied vol paid
+
+## Theta (Θ): Time Decay
+
+**Definition**: Change in option price for one day passing.
+
+### The Time Decay Curve
+
+```
+100 days to expiry → -$0.05/day
+30 days to expiry → -$0.15/day
+5 days to expiry → -$0.50/day
+1 day to expiry → -$2.00/day
+```
+
+Time decay accelerates near expiration.
+
+### The Theta/Gamma Tradeoff
+
+**Long options (positive Gamma, negative Theta)**:
+- Benefit from moves (gamma)
+- Pay time decay (theta)
+- Bet: Realized vol > Implied vol
+
+**Short options (negative Gamma, positive Theta)**:
+- Collect time decay (theta)
+- Hurt by moves (gamma)
+- Bet: Realized vol < Implied vol
+
+```python
+def theta_gamma_tradeoff(gamma, theta, realized_move, dt=1/252):
+    """
+    Daily P&L from gamma vs theta
+    
+    gamma: position gamma
+    theta: position theta
+    realized_move: actual stock move in $
+    dt: time step (1 day = 1/252 years)
+    """
+    gamma_pnl = 0.5 * gamma * realized_move**2
+    theta_pnl = theta * dt
+    
+    total_pnl = gamma_pnl + theta_pnl
+    
+    return {
+        'gamma_pnl': gamma_pnl,
+        'theta_pnl': theta_pnl,
+        'total_pnl': total_pnl
+    }
+```
+
+## Vega (ν): Volatility Exposure
+
+**Definition**: Change in option price for 1% change in implied volatility.
+
+### Vol as an Asset Class
+
+Options trade based on implied vol, not just the underlying price.
+
+**Example**: SPX at 4500
+
+- 30-day ATM call, IV = 15% → Price = $80
+- IV jumps to 20% → Price = $105 (even if SPX unchanged)
+
+Vega is highest for:
+- **ATM options**
+- **Medium-term expiries** (30-90 days)
+
+### The Vol Smile
+
+Vega varies by strike:
+
+```
+Strike     IV      Vega
+4200 (OTM) 18%    High
+4500 (ATM) 15%    Highest  
+4800 (OTM) 17%    High
+```
+
+This creates the volatility smile/skew.
+
+### Vega Hedging
+
+Market makers hedge Vega by trading options at different strikes:
+
+```python
+def vega_hedge(position_vega, hedge_options):
+    """
+    Find option combination to neutralize Vega
+    
+    position_vega: current position Vega exposure
+    hedge_options: list of dicts with 'vega' and 'price'
+    """
+    # Simple 2-option hedge
+    opt1, opt2 = hedge_options[0], hedge_options[1]
+    
+    # Solve: n1*vega1 + n2*vega2 = -position_vega
+    # Minimize: n1*price1 + n2*price2
+    
+    n1 = -position_vega / opt1['vega']
+    cost = n1 * opt1['price']
+    
+    return {'contracts': n1, 'cost': cost}
+```
+
+## Rho (ρ): Interest Rate Sensitivity
+
+**Definition**: Change in option price for 1% change in interest rates.
+
+### Usually Ignored, But...
+
+Rho matters for:
+- **Long-dated options** (LEAPS)
+- **Deep ITM options** (high intrinsic value)
+- **During rate hiking/cutting cycles**
+
+**Calls**: Positive Rho (benefit from higher rates)  
+**Puts**: Negative Rho (hurt by higher rates)
+
+## Putting It All Together: The P&L Attribution
+
+```python
+def daily_pnl_attribution(position, market_moves):
+    """
+    Break down option P&L into Greek components
+    """
+    pnl = {
+        'delta': position['delta'] * market_moves['spot'],
+        'gamma': 0.5 * position['gamma'] * market_moves['spot']**2,
+        'theta': position['theta'] * (1/252),
+        'vega': position['vega'] * market_moves['vol'],
+        'rho': position['rho'] * market_moves['rate'],
+    }
+    
+    pnl['total'] = sum(pnl.values())
+    pnl['unexplained'] = market_moves['actual_pnl'] - pnl['total']
+    
+    return pnl
+```
+
+## Market-Making Risk Management
+
+Greeks determine position limits:
+
+```python
+class GreekLimits:
+    MAX_DELTA = 1000      # Max directional exposure
+    MAX_GAMMA = 50        # Max gamma per $1 move
+    MAX_VEGA = 5000       # Max vol exposure
+    MAX_THETA = -2000     # Max time decay per day
+    
+    def check_limits(self, position):
+        violations = []
+        
+        if abs(position['delta']) > self.MAX_DELTA:
+            violations.append('Delta limit breach')
+        
+        if abs(position['gamma']) > self.MAX_GAMMA:
+            violations.append('Gamma limit breach')
+            
+        # ... more checks
+        
+        return violations
+```
+
+## Common Mistakes
+
+1. **Ignoring Gamma**: Focusing only on Delta, forgetting hedges need constant adjustment
+
+2. **Theta Greed**: Selling premium without respect for Gamma risk
+
+3. **Static Hedging**: Not rebalancing as Greeks change
+
+4. **Vol Timing**: Trying to predict IV direction (very hard)
+
+## Practical Tips
+
+1. **Visualize Greeks**: Plot them vs spot and time
+2. **Test scenarios**: "What if stock moves 5% tomorrow?"
+3. **Think in P&L**: Convert Greeks to dollar impact
+4. **Monitor cross-Greeks**: Vanna (Delta/Vol) and Volga (Vega/Vol)
+
+## Conclusion
+
+Greeks aren't just formulas—they're risk dimensions:
+
+- **Delta**: Directional risk
+- **Gamma**: Hedge stability risk
+- **Theta**: Time risk
+- **Vega**: Volatility risk
+- **Rho**: Rate risk
+
+Master them through simulation and paper trading before risking real capital.
+
+The best options traders think in Greeks instinctively, seeing positions as multi-dimensional risk exposures rather than just "calls" and "puts."

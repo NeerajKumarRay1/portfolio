@@ -1,0 +1,438 @@
+---
+title: "Market Microstructure: What Really Happens When You Click 'Buy'"
+publishedAt: "2026-07-25"
+summary: "Understanding order books, liquidity, and the mechanics of price formation in modern electronic markets."
+---
+
+You click "Buy 100 shares at market." Simple, right? 
+
+What actually happens is a complex dance of order matching, liquidity provision, and information revelation. Let's dive into market microstructure.
+
+## The Limit Order Book (LOB)
+
+The order book is a queue of buy and sell orders at different price levels.
+
+```
+        SELL SIDE (Asks)
+Price   | Size  | Orders
+--------|-------|-------
+$100.03 |  500  |  5
+$100.02 |  800  |  8
+$100.01 | 1200  | 12
+----- SPREAD -----
+$100.00 | 1500  | 15
+$99.99  |  900  |  9
+$99.98  |  600  |  6
+        BUY SIDE (Bids)
+```
+
+**Key components**:
+- **Best Bid**: Highest buy price ($100.00)
+- **Best Ask**: Lowest sell price ($100.01)
+- **Spread**: Ask - Bid ($0.01)
+- **Mid-price**: (Bid + Ask) / 2 ($100.005)
+
+## Order Types
+
+### 1. Market Order
+"Buy NOW at whatever price available."
+
+```python
+def market_order(side, quantity, order_book):
+    """
+    Execute market order against LOB
+    """
+    if side == 'buy':
+        levels = order_book['asks']  # Take liquidity from asks
+    else:
+        levels = order_book['bids']
+    
+    fills = []
+    remaining = quantity
+    
+    for price, size in levels:
+        if remaining == 0:
+            break
+            
+        fill_qty = min(remaining, size)
+        fills.append({'price': price, 'qty': fill_qty})
+        remaining -= fill_qty
+    
+    avg_price = sum(f['price']*f['qty'] for f in fills) / quantity
+    
+    return {
+        'fills': fills,
+        'avg_price': avg_price,
+        'slippage': avg_price - order_book['mid_price']
+    }
+```
+
+**Pros**: Guaranteed execution  
+**Cons**: Uncertain price, can walk the book
+
+### 2. Limit Order
+"Buy at $100.00 or better, willing to wait."
+
+```python
+def limit_order(side, quantity, price, order_book):
+    """
+    Place limit order in LOB
+    """
+    if side == 'buy':
+        if price >= order_book['best_ask']:
+            # Marketable limit - instant fill
+            return market_order('buy', quantity, order_book)
+        else:
+            # Passive limit - join the book
+            order_book['bids'].append({'price': price, 'qty': quantity})
+            return {'status': 'pending', 'position_in_queue': get_queue_pos()}
+    
+    # Similar for sell side...
+```
+
+**Pros**: Price certainty  
+**Cons**: Execution uncertainty (might not fill)
+
+### 3. Stop Order
+"If price hits $99, sell at market."
+
+Used for stop-losses or breakout trades.
+
+## The Bid-Ask Spread
+
+The spread compensates market makers for:
+
+1. **Inventory risk**: Holding positions
+2. **Adverse selection**: Trading with informed traders
+3. **Order processing costs**: Technology, compliance
+
+```python
+def calculate_spread_components(trades, quotes):
+    """
+    Decompose spread into components
+    """
+    # Roll cost (round-trip cost)
+    roll_cost = (quotes['ask'] - quotes['bid'])
+    
+    # Realized spread (actual cost paid)
+    realized_spread = abs(trades['price'] - quotes['mid']) * 2
+    
+    # Adverse selection (information cost)
+    price_impact = quotes['mid_5min_later'] - quotes['mid']
+    adverse_selection = abs(price_impact)
+    
+    return {
+        'quoted_spread': roll_cost,
+        'realized_spread': realized_spread,
+        'adverse_selection': adverse_selection
+    }
+```
+
+## Queue Position Matters
+
+You submit limit buy at $100.00. There are already 1500 shares ahead of you.
+
+**FIFO matching**: First In, First Out
+- Those 1500 shares fill before yours
+- If only 1000 shares sell at $100, you don't fill
+
+**Queue priority**:
+1. Price
+2. Time (earlier orders first)
+3. Order type (some exchanges give priority to certain types)
+
+```python
+class OrderQueue:
+    def __init__(self):
+        self.orders = []  # Sorted by time
+    
+    def add_order(self, order):
+        self.orders.append(order)
+        order['queue_position'] = len(self.orders)
+    
+    def fill(self, quantity):
+        """Fill orders FIFO until quantity exhausted"""
+        filled = []
+        remaining = quantity
+        
+        while remaining > 0 and self.orders:
+            order = self.orders[0]
+            fill_qty = min(remaining, order['quantity'])
+            
+            filled.append({
+                'order_id': order['id'],
+                'quantity': fill_qty,
+                'price': order['price']
+            })
+            
+            remaining -= fill_qty
+            order['quantity'] -= fill_qty
+            
+            if order['quantity'] == 0:
+                self.orders.pop(0)
+        
+        return filled
+```
+
+## Liquidity: The Most Important Concept
+
+**Liquidity** = Ability to trade without moving price significantly.
+
+### Measuring Liquidity
+
+**1. Quoted Spread**
+```python
+quoted_spread = best_ask - best_bid
+pct_spread = quoted_spread / mid_price * 10000  # in basis points
+```
+
+**2. Depth**
+```python
+def depth_at_bps(order_book, bps=10):
+    """
+    Quantity available within X bps of mid
+    """
+    mid = order_book['mid']
+    threshold = mid * (bps / 10000)
+    
+    buy_depth = sum(size for price, size in order_book['bids'] 
+                    if abs(price - mid) <= threshold)
+    
+    sell_depth = sum(size for price, size in order_book['asks']
+                     if abs(price - mid) <= threshold)
+    
+    return {'buy_depth': buy_depth, 'sell_depth': sell_depth}
+```
+
+**3. Price Impact**
+```python
+def price_impact(order_size, order_book):
+    """
+    How much does order move the price?
+    """
+    execution = market_order('buy', order_size, order_book)
+    
+    impact_bps = (execution['avg_price'] - order_book['mid']) / order_book['mid'] * 10000
+    
+    return impact_bps
+```
+
+### Liquidity Varies
+
+- **Time of day**: Liquid at open/close, thin at lunch
+- **Market conditions**: Evaporates during crashes
+- **Asset class**: Large caps > Small caps > Microcaps
+
+## Information in Order Flow
+
+Orders reveal information about future prices.
+
+### Informed vs Uninformed Trading
+
+**Informed traders**:
+- Have private information
+- Use market orders (need immediate execution)
+- Create permanent price impact
+
+**Uninformed traders** (liquidity traders):
+- Trading for non-info reasons (rebalancing, redemptions)
+- Use limit orders (patient)
+- Create temporary price impact
+
+### Adverse Selection
+
+Market makers lose to informed traders:
+
+```python
+def adverse_selection_indicator(trade, future_price):
+    """
+    Did the market move in the trade direction?
+    """
+    if trade['side'] == 'buy':
+        return future_price > trade['price']  # Did buyer have edge?
+    else:
+        return future_price < trade['price']  # Did seller have edge?
+
+def calculate_markout(trades, prices, horizon='5min'):
+    """
+    Average price change after each trade
+    """
+    markouts = []
+    
+    for trade in trades:
+        future_price = prices.loc[trade['time'] + horizon]
+        
+        if trade['side'] == 'buy':
+            markout = future_price - trade['price']
+        else:
+            markout = trade['price'] - future_price
+        
+        markouts.append(markout)
+    
+    return np.mean(markouts)
+```
+
+**Positive markout** → You're getting adversely selected (bad)  
+**Negative markout** → You're picking off stale quotes (good)
+
+## Trade Classification
+
+Was a trade buyer-initiated or seller-initiated?
+
+**Lee-Ready algorithm**:
+```python
+def classify_trade(trade_price, bid, ask):
+    """
+    Classify trade as buy or sell
+    """
+    mid = (bid + ask) / 2
+    
+    if trade_price > mid:
+        return 'buy'  # Buyer was aggressor
+    elif trade_price < mid:
+        return 'sell'  # Seller was aggressor
+    else:
+        return 'unknown'  # At mid, use tick rule
+```
+
+## Order Flow Toxicity
+
+Some order flow is "toxic" (informed). Market makers widen spreads when detecting toxicity.
+
+**Volume-Synchronized Probability of Informed Trading (VPIN)**:
+
+```python
+def calculate_vpin(trades, bucket_volume):
+    """
+    Estimate probability of informed trading
+    """
+    buckets = []
+    current_bucket = {'buy_vol': 0, 'sell_vol': 0}
+    
+    for trade in trades:
+        if trade['side'] == 'buy':
+            current_bucket['buy_vol'] += trade['quantity']
+        else:
+            current_bucket['sell_vol'] += trade['quantity']
+        
+        total = current_bucket['buy_vol'] + current_bucket['sell_vol']
+        
+        if total >= bucket_volume:
+            buckets.append(current_bucket)
+            current_bucket = {'buy_vol': 0, 'sell_vol': 0}
+    
+    # VPIN = average order imbalance
+    vpin = np.mean([abs(b['buy_vol'] - b['sell_vol']) / 
+                    (b['buy_vol'] + b['sell_vol']) for b in buckets])
+    
+    return vpin
+```
+
+**High VPIN** → More informed trading → Wider spreads
+
+## Market Impact Models
+
+### Square Root Law
+
+Price impact scales with square root of order size:
+
+```
+Impact ∝ σ × √(Q / V)
+```
+
+Where:
+- σ = volatility
+- Q = order size
+- V = average volume
+
+```python
+def estimate_market_impact(order_size, avg_daily_volume, volatility):
+    """
+    Almgren-Chriss market impact model (simplified)
+    """
+    participation_rate = order_size / avg_daily_volume
+    
+    # Permanent impact
+    permanent = 0.1 * volatility * np.sqrt(participation_rate)
+    
+    # Temporary impact
+    temporary = 0.5 * volatility * participation_rate
+    
+    total_impact_bps = (permanent + temporary) * 10000
+    
+    return {
+        'permanent_bps': permanent * 10000,
+        'temporary_bps': temporary * 10000,
+        'total_bps': total_impact_bps
+    }
+```
+
+## Smart Order Routing
+
+Large orders split across venues and time:
+
+```python
+class SmartOrderRouter:
+    def __init__(self, venues=['NYSE', 'NASDAQ', 'BATS', 'IEX']):
+        self.venues = venues
+    
+    def route_order(self, order_size, target_participation=0.1):
+        """
+        TWAP: Time-Weighted Average Price execution
+        """
+        # Split into small child orders
+        num_children = int(1 / target_participation)
+        child_size = order_size / num_children
+        
+        schedule = []
+        for i in range(num_children):
+            # Find best venue at this moment
+            best_venue = self.find_best_venue()
+            
+            schedule.append({
+                'time': i * time_interval,
+                'venue': best_venue,
+                'size': child_size
+            })
+        
+        return schedule
+    
+    def find_best_venue(self):
+        """
+        Choose venue with best price and liquidity
+        """
+        venues_data = self.get_market_data()
+        
+        # Score based on spread, depth, fees
+        best = min(venues_data, key=lambda v: 
+                  v['spread'] + v['fees'] - v['depth_score'])
+        
+        return best['name']
+```
+
+## Practical Implications
+
+**For traders**:
+1. **Use limit orders** for large positions (provide liquidity)
+2. **Split orders** to minimize impact
+3. **Trade during liquid times** (first/last hour)
+4. **Monitor the book** for depth changes
+
+**For algos**:
+1. **Model slippage** realistically in backtest
+2. **Account for queue position** in simulation
+3. **Test across venues** (each has different microstructure)
+4. **Monitor for adverse selection**
+
+## Conclusion
+
+Market microstructure is where theory meets reality. Understanding:
+
+- Order book dynamics
+- Liquidity provision
+- Adverse selection
+- Market impact
+
+...separates profitable traders from those who donate to market makers.
+
+Every click has a cost. The more you understand microstructure, the lower that cost becomes.

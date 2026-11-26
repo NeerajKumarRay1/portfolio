@@ -1,0 +1,210 @@
+---
+title: "Backtesting Pitfalls: Why Your Strategy Fails in Live Trading"
+publishedAt: "2026-09-20"
+summary: "Common mistakes in backtesting quantitative trading strategies and how to avoid them for more realistic performance expectations."
+---
+
+You've built a strategy with a 3.0 Sharpe ratio in backtest. You deploy it live. It loses money. Sound familiar?
+
+Backtesting is both essential and dangerous. Here's how to do it right.
+
+## The Big Three: Biases That Kill Strategies
+
+### 1. Look-Ahead Bias
+
+Using information not available at decision time.
+
+**Example**: Using closing prices for signals generated during the day.
+
+```python
+# WRONG - Look-ahead bias
+df['signal'] = df['close'] > df['close'].rolling(20).mean()
+
+# RIGHT - Only use past data
+df['ma'] = df['close'].shift(1).rolling(20).mean()
+df['signal'] = df['close'].shift(1) > df['ma']
+```
+
+### 2. Survivorship Bias
+
+Only testing on stocks that exist today, ignoring bankruptcies.
+
+**Impact**: Can inflate returns by 1-3% annually in equity strategies.
+
+**Solution**: Use point-in-time universes or datasets that include delisted securities.
+
+### 3. Overfitting
+
+Optimizing parameters until you find something that worked historically.
+
+**Red flags**:
+- Too many parameters (>5)
+- Sharp performance cliff at parameter boundaries
+- Perfect fit to in-sample data
+- Complex rules with many conditions
+
+## Realistic Transaction Costs
+
+Model what actually happens when you trade:
+
+```python
+class TransactionCost:
+    def __init__(self, 
+                 spread_bps=5,      # bid-ask spread
+                 commission=0.001,   # per share
+                 slippage_bps=2):    # market impact
+        self.spread_bps = spread_bps
+        self.commission = commission
+        self.slippage_bps = slippage_bps
+    
+    def calculate_cost(self, price, shares):
+        spread_cost = price * shares * (self.spread_bps / 10000)
+        commission_cost = shares * self.commission
+        slippage_cost = price * shares * (self.slippage_bps / 10000)
+        
+        return spread_cost + commission_cost + slippage_cost
+```
+
+## Market Impact and Capacity
+
+Your backtest assumes instant fills at mid-price. Reality is different:
+
+- **Small orders**: Primarily spread and commission
+- **Medium orders**: Add slippage (5-10 bps)
+- **Large orders**: Significant market impact (10-50 bps+)
+
+**Test strategy capacity**: What's the maximum AUM before returns degrade?
+
+## Time-Based vs Event-Based
+
+```python
+# Time-based (daily bars) - simple but less realistic
+def backtest_daily(data):
+    for date in data.index:
+        signal = generate_signal(data.loc[:date])
+        execute_at_close(signal)
+
+# Event-based - more realistic, handles intraday
+def backtest_events(data):
+    for timestamp, event in data.iterrows():
+        if event['type'] == 'trade':
+            update_position()
+        elif event['type'] == 'signal':
+            generate_order()
+```
+
+## Walk-Forward Analysis
+
+Don't just split train/test once. Use rolling windows:
+
+1. Train on Period 1 → Test on Period 2
+2. Train on Period 2 → Test on Period 3
+3. Train on Period 3 → Test on Period 4
+
+This simulates how you'd actually retrain and deploy.
+
+## Risk Management That Matters
+
+Include realistic constraints:
+
+- **Position limits**: Max 5% per stock
+- **Sector limits**: Max 20% per sector
+- **Leverage limits**: Max 2x gross exposure
+- **Stop losses**: Exit if down 10%
+
+```python
+def apply_risk_limits(positions, prices):
+    portfolio_value = sum(positions * prices)
+    
+    # Position sizing
+    for i, pos in enumerate(positions):
+        position_value = abs(pos * prices[i])
+        if position_value > 0.05 * portfolio_value:
+            positions[i] *= (0.05 * portfolio_value) / position_value
+    
+    # Leverage limit
+    gross_exposure = sum(abs(positions * prices)) / portfolio_value
+    if gross_exposure > 2.0:
+        positions *= 2.0 / gross_exposure
+    
+    return positions
+```
+
+## The Out-of-Sample Test
+
+Your final validation:
+
+1. **In-sample**: 60% of data for development
+2. **Validation**: 20% for parameter tuning
+3. **Out-of-sample**: 20% locked until final test
+
+**Never** touch the out-of-sample data until you're done.
+
+## Regime Testing
+
+Test across different market conditions:
+
+- Bull markets (2009-2020)
+- Bear markets (2008, 2020 March)
+- High volatility (2008-2009)
+- Low volatility (2017)
+- Rising rates vs falling rates
+
+If it only works in one regime, you don't have a strategy.
+
+## Monte Carlo Simulation
+
+Add randomness to test robustness:
+
+```python
+def monte_carlo_backtest(strategy, n_simulations=1000):
+    results = []
+    
+    for _ in range(n_simulations):
+        # Shuffle trade order
+        # Add noise to entry/exit prices
+        # Randomize start date
+        pnl = strategy.run_with_noise()
+        results.append(pnl)
+    
+    return {
+        'mean': np.mean(results),
+        'std': np.std(results),
+        'percentile_5': np.percentile(results, 5)
+    }
+```
+
+## Red Flags Checklist
+
+🚩 Sharpe > 3.0 (probably overfitting)  
+🚩 Perfect equity curve (definitely overfitting)  
+🚩 No losing months (unrealistic)  
+🚩 Strategy works on only one asset/timeframe  
+🚩 Many correlated parameters  
+🚩 Complex logic with many conditions  
+🚩 No transaction costs modeled  
+🚩 Tested on only recent bull market data  
+
+## The Reality Check
+
+Compare your strategy to:
+
+1. **Buy and hold** the index
+2. **60/40 portfolio** (stocks/bonds)
+3. **Market-neutral benchmark** if applicable
+
+If you can't beat these significantly after costs, reconsider.
+
+## Conclusion
+
+Good backtesting is about finding reasons why your strategy *won't* work. 
+
+Build in conservative assumptions:
+- Higher transaction costs than expected
+- Worse fills than mid-price
+- Realistic position limits
+- Multiple market regimes
+
+If it still works after all that, you might have something real.
+
+Remember: The backtest is not the goal. Robust, live trading performance is.
